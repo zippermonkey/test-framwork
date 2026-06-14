@@ -1,0 +1,63 @@
+# specs/leveldb.yaml — LevelDB sequential write + random read benchmark
+name: leveldb
+description: LevelDB sequential write + random read benchmark
+version: 1
+
+params:
+  num_rows:
+    type: int
+    default: 1000000
+    description: "Number of key-value pairs"
+  db_path:
+    type: path
+    default: /mnt/bench/leveldb
+
+cgroup:
+  memory:
+    max: 4G
+
+prepare:
+  - id: mount-tmpfs
+    run: mount -t tmpfs -o size=8G tmpfs {db_path}
+  - id: build
+    run: |
+      git clone --depth=1 https://github.com/google/leveldb /tmp/leveldb-build
+      cd /tmp/leveldb-build && mkdir -p build && cd build
+      cmake -DCMAKE_BUILD_TYPE=Release .. && make -j$(nproc) db_bench
+      cp db_bench /usr/local/bin/
+
+run:
+  iterations: 3
+  warmup_iterations: 1
+  steps:
+    - id: fillseq
+      run: db_bench --benchmarks=fillseq --num={num_rows} --db={db_path}
+      label: "Sequential fill"
+      timeout: 300
+
+    - id: readrandom
+      run: db_bench --benchmarks=readrandom --num={num_rows} --db={db_path} --use_existing_db=1
+      label: "Random read"
+      timeout: 300
+
+metrics:
+  - name: fillseq_ops_per_sec
+    step: fillseq
+    pattern: '(\d+\.?\d*) micros/op'
+    group: 1
+    transform: "1 / value * 1_000_000"
+    unit: ops/sec
+
+  - name: readrandom_p99_us
+    step: readrandom
+    pattern: 'Percentiles:.*P99: (\d+\.?\d*)'
+    group: 1
+    unit: us
+
+teardown:
+  - id: cleanup
+    run: |
+      umount {db_path} 2>/dev/null || true
+      rm -rf /tmp/leveldb-build
+
+timeout: 1200

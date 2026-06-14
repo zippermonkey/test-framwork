@@ -1,0 +1,57 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+pip-wheel-metadata/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# ---- Test / coverage artifacts ----
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+nosetests.xml
+coverage.xml
+
+# ---- Type / lint caches ----
+.mypy_cache/
+.ruff_cache/
+.pyre/
+.pytype/
+
+# ---- Benchmark runtime output (machine-specific) ----
+results/
+
+# ---- Editor / IDE ----
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ---- OS ----
+.DS_Store
+Thumbs.db
+
+# ---- Secrets / local env ----
+.env
+.env.*
+*.pem
+*.key
+
+# ---- Harness local state ----
+.omp/

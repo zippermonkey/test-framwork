@@ -1,0 +1,97 @@
+name: fio-seq-write-parser
+description: fio sequential write benchmark at 4K/64K/1M block sizes using external parser
+version: 1
+
+params:
+  target_dir:
+    type: path
+    default: /home/zippermonkey.guest/fio-test
+    description: "Target directory for fio test files"
+  file_size:
+    type: str
+    default: 1G
+    description: "File size per test"
+
+prepare:
+  - id: mkdir
+    run: mkdir -p {target_dir}
+
+run:
+  iterations: 3
+  warmup_iterations: 0
+  steps:
+    - id: write-4k
+      run: >-
+        fio --name=seqwrite --ioengine=libaio --direct=1
+        --bs=4k --rw=write --numjobs=1 --size={file_size}
+        --filename={target_dir}/fio-4k --output-format=json
+      label: "Sequential write 4K"
+      timeout: 120
+
+    - id: write-64k
+      run: >-
+        fio --name=seqwrite --ioengine=libaio --direct=1
+        --bs=64k --rw=write --numjobs=1 --size={file_size}
+        --filename={target_dir}/fio-64k --output-format=json
+      label: "Sequential write 64K"
+      timeout: 120
+
+    - id: write-1m
+      run: >-
+        fio --name=seqwrite --ioengine=libaio --direct=1
+        --bs=1m --rw=write --numjobs=1 --size={file_size}
+        --filename={target_dir}/fio-1m --output-format=json
+      label: "Sequential write 1M"
+      timeout: 120
+
+metrics:
+  - name: bw_4k
+    step: write-4k
+    parser: ../parsers/fio_json.py
+    unit: KiB/s
+
+  - name: iops_4k
+    step: write-4k
+    parser: ../parsers/fio_json.py
+    unit: IOPS
+
+  - name: lat_4k_us
+    step: write-4k
+    parser: ../parsers/fio_json.py
+    unit: us
+
+  - name: bw_64k
+    step: write-64k
+    parser: ../parsers/fio_json.py
+    unit: KiB/s
+
+  - name: iops_64k
+    step: write-64k
+    parser: ../parsers/fio_json.py
+    unit: IOPS
+
+  - name: lat_64k_us
+    step: write-64k
+    parser: ../parsers/fio_json.py
+    unit: us
+
+  - name: bw_1m
+    step: write-1m
+    parser: ../parsers/fio_json.py
+    unit: KiB/s
+
+  - name: iops_1m
+    step: write-1m
+    parser: ../parsers/fio_json.py
+    unit: IOPS
+
+  - name: lat_1m_us
+    step: write-1m
+    parser: ../parsers/fio_json.py
+    unit: us
+
+teardown:
+  - id: cleanup
+    run: rm -f {target_dir}/fio-4k {target_dir}/fio-64k {target_dir}/fio-1m 2>/dev/null || true
+
+timeout: 600

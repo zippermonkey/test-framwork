@@ -1,0 +1,25 @@
+name: echo-test
+description: Simple echo test for smoke testing
+version: 1
+
+run:
+  iterations: 2
+  warmup_iterations: 0
+  steps:
+    - id: hello
+      run: echo "hello world"
+      label: "Echo hello"
+
+    - id: count
+      run: echo "1 2 3"
+      label: "Count"
+
+metrics:
+  - name: hello_count
+    step: count
+    pattern: '(\d)'
+    aggregation: all
+
+teardown:
+  - id: done
+    run: echo "teardown complete"

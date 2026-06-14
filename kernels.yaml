@@ -1,0 +1,12 @@
+kernels:
+  - name: 6.17.1-300.fc43.aarch64
+    label: fc43-old
+    kernel_path: /boot/vmlinuz-6.17.1-300.fc43.aarch64
+
+  - name: 7.0.10-101.fc43.aarch64
+    label: fc43-new
+    kernel_path: /boot/vmlinuz-7.0.10-101.fc43.aarch64
+
+campaign:
+  order: [fc43-old, fc43-new]
+  cycles: 2
