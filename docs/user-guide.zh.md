@@ -2,14 +2,14 @@
 
 ## 目录
 
-- [安装](#installation)
-- [快速开始](#quick-start)
-- [规格文件参考](#spec-file-reference)
-- [指标模式](#metric-patterns)
-- [CLI 参考](#cli-reference)
-- [测试活动模式](#campaign-mode)
-- [报告指南](#report-guide)
-- [故障排除](#troubleshooting)
+- [安装](#安装)
+- [快速开始](#快速开始)
+- [规格文件参考](#规格文件参考)
+- [指标模式](#指标模式)
+- [CLI 参考](#cli-参考)
+- [测试活动模式](#测试活动模式)
+- [报告指南](#报告指南)
+- [故障排除](#故障排除)
 
 ---
 
@@ -31,8 +31,8 @@ pip install .
 ||---|---|
 | Python 3.10+ | 语言运行时 |
 | Linux | cgroup、grub 及 `/proc` 访问 |
-| Root 权限 | cgroup 管理 (`/sys/fs/cgroup/…`)、`grub-set-default`、`reboot` |
-| `grub-set-default` | 测试活动模式下的内核切换 |
+| Root 权限 | cgroup 管理 (`/sys/fs/cgroup/…`)、`grubby`、`reboot` |
+| `grubby` | 测试活动模式下的内核切换 |
 
 Python 依赖（`pyyaml`、`rich`）会通过 pip 自动安装。
 
@@ -92,13 +92,13 @@ Metrics:
 
 ### 3. 查看结果
 
-结果存储在 `./results/<kernel>/<workload>/<timestamp>/` 中：
+结果存储在 `./results/<workload>/<timestamp>/` 中（测试活动模式会额外包含 kernel 标签层级：`./results/<kernel_label>/<workload>/<timestamp>/`）：
 
 ```
-results/6.6.0-fc43/hello/20260613T120000/
+results/hello/20260613T120000/
 ├── logs/
-│   ├── greet.stdout
-│   └── greet.stderr
+│   ├── count.stdout
+│   └── count.stderr
 └── result.json
 ```
 
@@ -229,11 +229,12 @@ cgroup:
 |---|---|---|---|---|
 | `name` | string | 是 | — | 指标名称（用于报告） |
 | `step` | string | 是 | — | 要在其 stdout 中搜索的步骤 `id` |
-| `pattern` | string | 是 | — | Python 正则表达式，至少包含一个捕获组 |
-| `group` | int | 否 | `1` | 捕获组编号（从 1 开始） |
+| `pattern` | string | 条件 | — | Python 正则表达式。`parser` 未设置时必填 |
+| `parser` | string | 条件 | — | `.py` parser 文件路径。`pattern` 为空时必填。与 `pattern` 互斥 |
+| `group` | int | 否 | `1` | 捕获组编号（从 1 开始，仅 regex） |
 | `transform` | string | 否 | — | 用于转换值的 Python 表达式 |
 | `unit` | string | 否 | `""` | 报告中使用的单位标签 |
-| `aggregation` | string | 否 | `"first"` | 如何组合多个匹配结果 |
+| `aggregation` | string | 否 | `"first"` | 如何组合多个匹配结果（仅 regex） |
 
 聚合模式：
 
@@ -415,22 +416,23 @@ kmtf run --spec <path> [--result-dir <path>]
 启动多内核基准测试活动。
 
 ```
-kmtf campaign --config <path> [--specs-dir <path>]
+kmtf campaign --config <path> [--specs-dir <path>] [--spec <path>...]
 ```
 
 | 选项 | 必填 | 默认值 | 描述 |
 |---|---|---|---|
 | `--config` | 是 | — | `kernels.yaml` 的路径 |
 | `--specs-dir` | 否 | `./specs` | 包含规格文件 YAML 的目录 |
+| `--spec` | 否 | — | 单个规格文件路径（可多次指定，与 `--specs-dir` 叠加） |
 
-首次运行时，它会安装一个 systemd oneshot 单元（`kmtf-controller.service`）并开始测试轮换列表中的第一个内核。详见[测试活动模式](#campaign-mode)。
+首次运行时，它会安装一个 systemd oneshot 单元（`kmtf-controller.service`）并开始测试轮换列表中的第一个内核。详见[测试活动模式](#测试活动模式)。
 
 ### `kmtf report`
 
 生成跨内核的比较报告。
 
 ```
-kmtf report --baseline <label> [--format table|json|html] [--output <path>] [--db <path>]
+kmtf report --baseline <label> [--format table|json|html] [--output <path>] [--db <path>] [--workload <name>]
 ```
 
 | 选项 | 必填 | 默认值 | 描述 |
@@ -439,8 +441,9 @@ kmtf report --baseline <label> [--format table|json|html] [--output <path>] [--d
 | `--format` | 否 | `table` | 输出格式：`table`、`json` 或 `html` |
 | `--output` | 否 | stdout | 将报告写入文件而非 stdout |
 | `--db` | 否 | `/var/lib/kmtf/results.db` | SQLite 数据库路径 |
+| `--workload` | 否 | 全部 | 按工作负载名称过滤 |
 
-输出示例见[报告指南](#report-guide)。
+输出示例见[报告指南](#报告指南)。
 
 ### `kmtf query`
 
@@ -510,15 +513,15 @@ kmtf cancel
 
 ```yaml
 kernels:
-  - name: linux-6.1.0
+  - name: 6.1.0-300.fc40.aarch64
     label: baseline
-    grub_entry: "Fedora Linux (6.1.0)"
-  - name: linux-6.6.0
+    kernel_path: /boot/vmlinuz-6.1.0-300.fc40.aarch64
+  - name: 6.6.0-101.fc40.aarch64
     label: new-kernel
-    grub_entry: "Fedora Linux (6.6.0)"
-  - name: linux-6.6.0-memreclaim
+    kernel_path: /boot/vmlinuz-6.6.0-101.fc40.aarch64
+  - name: 6.6.0-101.fc40.aarch64+
     label: memreclaim
-    grub_entry: "Fedora Linux (6.6.0+memreclaim)"
+    kernel_path: /boot/vmlinuz-6.6.0-101.fc40.aarch64+
 
 campaign:
   order:
@@ -532,7 +535,7 @@ campaign:
 |---|---|---|
 | `kernels[].name` | 是 | 内核版本字符串（与 `uname -r` 匹配） |
 | `kernels[].label` | 是 | 报告中使用的简短名称（必须唯一） |
-| `kernels[].grub_entry` | 是 | GRUB 菜单项标题（传递给 `grub-set-default`） |
+| `kernels[].kernel_path` | 是 | 内核镜像绝对路径（如 `/boot/vmlinuz-…`），传递给 `grubby --set-default` |
 | `campaign.order` | 是 | 定义轮换顺序的内核标签列表 |
 | `campaign.cycles` | 是（≥ 1） | 完整轮换次数 |
 
@@ -547,7 +550,7 @@ KMTF 使用一个在每次启动时运行的 systemd oneshot 单元。状态机�
                                         ▼
                               所有周期完成？
                               ├── 是 → 写入哨兵文件，禁用单元，完成
-                              └── 否 → grub-set-default 设置下一个内核 → 重启
+                              └── 否 → grubby --set-default 设置下一个内核 → 重启
 ```
 
 ### 状态持久化
@@ -598,7 +601,7 @@ WantedBy=multi-user.target
 
 每次启动时，KMTF 会验证 `uname -r` 是否与预期的内核名称匹配。如果不匹配：
 
-- **首次不匹配**：记录错误并通过 `grub-set-default` + 重启重试（递增 `retry_count`）
+- **首次不匹配**：记录错误并通过 `grubby --set-default` + 重启重试（递增 `retry_count`）
 - **第二次不匹配**：引发致命的 `CampaignError` 并退出（测试活动需要人工干预）
 
 ---
@@ -699,16 +702,16 @@ sudo kmtf run --spec specs/leveldb.yaml
 
 如果 cgroup 完全不可用（无特权的容器中），KMTF 会记录一条警告并在无隔离的情况下继续运行。指标仍会被收集。
 
-### "grub-set-default: command not found"
+### "grubby: command not found"
 
-测试活动模式需要 `grub-set-default` 命令（属于 `grub2-tools` 或 `grub2-common` 软件包）：
+测试活动模式需要 `grubby` 命令（属于 `grubby` 软件包）：
 
 ```bash
 # Fedora/RHEL
-dnf install grub2-tools
+dnf install grubby
 
 # Debian/Ubuntu
-apt install grub2-common
+apt install grubby
 ```
 
 ### 规格文件验证错误

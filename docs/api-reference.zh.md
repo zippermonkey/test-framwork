@@ -70,7 +70,7 @@ from kmtf import (
 当发生致命的活动级故障时抛出。
 
 **抛出时机**：
-- `grub-set-default` 以非零退出码退出或不在 PATH 中
+- `grubby` 以非零退出码退出或不在 PATH 中
 - 经过 2 次重试后内核仍不匹配
 - `kernel_index` 超出范围（状态损坏）
 - `reboot` 命令意外返回
@@ -186,7 +186,7 @@ from kmtf import (
 |---|---|---|---|
 | `name` | `str` | *(必填)* | 内核发行版本字符串（与 `uname -r` 比对） |
 | `label` | `str` | *(必填)* | 用于报告和 CLI 的简短标签 |
-| `grub_entry` | `str` | *(必填)* | 传递给 `grub-set-default` 的 Grub 菜单项名称 |
+| `kernel_path` | `str` | *(必填)* | 内核镜像绝对路径（如 `/boot/vmlinuz-…`），传递给 `grubby --set-default` |
 
 ### `CampaignConfig`
 
@@ -478,7 +478,7 @@ from kmtf import (
 
 ### `kmtf.report`
 
-#### `generate_report(store_path: str = DEFAULT_DB_PATH, baseline_label: str = "", fmt: str = "table", output: str | None = None) -> None`
+#### `generate_report(store_path: str = DEFAULT_DB_PATH, baseline_label: str = "", fmt: str = "table", output: str | None = None, workload: str | None = None) -> None`
 
 生成跨所有内核的比较报告。
 
@@ -487,6 +487,7 @@ from kmtf import (
   - `baseline_label` — 用作百分比比较基线的内核标签。必填。
   - `fmt` — `"table"`（rich 终端）、`"json"` 或 `"html"`。
   - `output` — 要写入的文件路径；为 `None` 时输出到 stdout。
+  - `workload` — 仅报告指定工作负载的结果。为 `None` 时包含全部工作负载。
 - **抛出**：
   - 如果 `baseline_label` 为空或 `fmt` 无效则抛出 `ValueError`。
   - 如果在结果中找不到 `baseline_label` 则抛出 `ValueError`。
@@ -514,12 +515,12 @@ from kmtf import (
 - **行为**：参见架构文档中的[测试活动流程](architecture.md#campaign-flow)。
 - **抛出**：致命错误时抛出 `CampaignError`（重试后内核不匹配、grub 失败、状态损坏）。
 
-#### `grub_set_default(entry: str) -> None`
+#### `grub_set_default(kernel_path: str) -> None`
 
-设置默认的 grub 启动项。
+通过 `grubby --set-default` 设置默认启动内核。
 
-- **参数**：`entry` — grub 菜单项名称。
-- **抛出**：如果 `grub-set-default` 以非零退出码退出或不在 PATH 中则抛出 `CampaignError`。
+- **参数**：`kernel_path` — 内核镜像绝对路径（如 `/boot/vmlinuz-…`）。
+- **抛出**：如果 `grubby` 以非零退出码退出或不在 PATH 中则抛出 `CampaignError`。
 
 #### `install_systemd_unit(exec_path: str = "/usr/local/bin/kmtf", config_path: str = "/etc/kmtf/kernels.yaml", specs_dir: str = "/etc/kmtf/specs") -> None`
 

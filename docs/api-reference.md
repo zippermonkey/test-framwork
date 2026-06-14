@@ -73,7 +73,7 @@ by `cgroup.create` and downgraded to a warning to avoid aborting the run.
 Raised for fatal campaign-level failures.
 
 **When raised**:
-- `grub-set-default` exits non-zero or is not found on PATH
+- `grubby` exits non-zero or is not found on PATH
 - Kernel mismatch after 2 retry attempts
 - `kernel_index` out of range (corrupt state)
 - `reboot` command returns unexpectedly
@@ -189,7 +189,7 @@ A single kernel entry in `kernels.yaml`.
 |---|---|---|---|
 | `name` | `str` | *(required)* | Kernel release string (checked against `uname -r`) |
 | `label` | `str` | *(required)* | Short label for reports and CLI |
-| `grub_entry` | `str` | *(required)* | Grub menu entry name for `grub-set-default` |
+| `kernel_path` | `str` | *(required)* | Absolute path to kernel image (e.g. `/boot/vmlinuz-…`), passed to `grubby --set-default` |
 
 ### `CampaignConfig`
 
@@ -500,7 +500,7 @@ Aggregate a single metric across kernels for a given workload.
 
 ### `kmtf.report`
 
-#### `generate_report(store_path: str = DEFAULT_DB_PATH, baseline_label: str = "", fmt: str = "table", output: str | None = None) -> None`
+#### `generate_report(store_path: str = DEFAULT_DB_PATH, baseline_label: str = "", fmt: str = "table", output: str | None = None, workload: str | None = None) -> None`
 
 Generate a comparison report across all kernels.
 
@@ -509,6 +509,7 @@ Generate a comparison report across all kernels.
   - `baseline_label` — kernel label to use as baseline for percentage comparisons. Required.
   - `fmt` — `"table"` (rich terminal), `"json"`, or `"html"`.
   - `output` — file path to write to; prints to stdout when `None`.
+  - `workload` — filter results to a single workload name. `None` includes all workloads.
 - **Raises**:
   - `ValueError` if `baseline_label` is empty or `fmt` is invalid.
   - `ValueError` if `baseline_label` is not found in results.
@@ -539,12 +540,12 @@ Execute one tick of the campaign state machine. Designed to be called once per b
 - **Raises**: `CampaignError` on fatal errors (kernel mismatch after retry, grub failure,
   corrupt state).
 
-#### `grub_set_default(entry: str) -> None`
+#### `grub_set_default(kernel_path: str) -> None`
 
-Set the default grub boot entry.
+Set the default boot kernel via `grubby --set-default`.
 
-- **Parameters**: `entry` — grub menu entry name.
-- **Raises**: `CampaignError` if `grub-set-default` exits non-zero or is not on PATH.
+- **Parameters**: `kernel_path` — absolute path to kernel image (e.g. `/boot/vmlinuz-…`).
+- **Raises**: `CampaignError` if `grubby` exits non-zero or is not on PATH.
 
 #### `install_systemd_unit(exec_path: str = "/usr/local/bin/kmtf", config_path: str = "/etc/kmtf/kernels.yaml", specs_dir: str = "/etc/kmtf/specs") -> None`
 

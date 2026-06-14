@@ -114,7 +114,7 @@ KMTF（内核微基准测试框架）是一个确定性、声明式的操作系�
 | `MetricDef` | Dataclass | `name`、`step`、`pattern`、`group`、`transform`、`unit`、`aggregation` |
 | `CgroupDef` | Dataclass | `memory_max`、`memory_high` |
 | `Spec` | Dataclass | 完整工作负载规格文件（params、cgroup、phases、iterations、metrics、timeout） |
-| `KernelConfig` | Dataclass | `name`、`label`、`grub_entry` |
+| `KernelConfig` | Dataclass | `name`、`label`、`kernel_path` |
 | `CampaignConfig` | Dataclass | `kernels`、`order`、`cycles` |
 | `StepResult` | Dataclass | 每步结果（退出码、持续时间、日志路径、状态） |
 | `IterationResult` | Dataclass | 每次迭代结果（步骤、持续时间、指标） |
@@ -372,7 +372,7 @@ _parse_memory_bytes("1024") → 1024
 | 函数 | 签名 | 说明 |
 |---|---|---|
 | `run_campaign` | `(config, specs, state_path, result_base) -> None` | 状态机的一次节拍 |
-| `grub_set_default` | `(entry: str) -> None` | 设置 grub 默认启动项 |
+| `grub_set_default` | `(kernel_path: str) -> None` | 通过 `grubby --set-default` 设置默认启动内核 |
 | `install_systemd_unit` | `(exec_path, config_path, specs_dir) -> None` | 安装并启用 kmtf-controller.service |
 | `_reboot` | `() -> None` | 重启系统（终止） |
 
@@ -383,7 +383,7 @@ _parse_memory_bytes("1024") → 1024
 2. 若 _all_kernels_complete → 写入哨兵文件，禁用单元，返回
 3. 从 config.order[state.kernel_index] 确定当前内核
 4. 验证 uname -r 与目标内核名称匹配：
-   - 不匹配 → retry_count++，grub-set-default + 重启（最多 2 次重试）
+   - 不匹配 → retry_count++，grubby --set-default + 重启（最多 2 次重试）
    - 匹配 → retry_count=0，继续
 5. 对每个 Spec：
    - cgroup.create → cgroup.enter → run_workload → store.insert
@@ -393,7 +393,7 @@ _parse_memory_bytes("1024") → 1024
    - kernel_index 回绕到 0 → cycle++
 7. save_state
 8. 若 _all_kernels_complete → 写入哨兵文件，禁用单元，返回
-9. 为下一个内核执行 grub-set-default，save_state，重启
+9. 为下一个内核执行 grubby --set-default，save_state，重启
 ```
 
 **关键算法 — 原子状态持久化**：
@@ -411,7 +411,7 @@ _parse_memory_bytes("1024") → 1024
 
 - `state.json` 缺失 → 全新的测试活动初始化。
 - `kernel_index` 超出范围 → `CampaignError`（使用已验证的配置不应发生）。
-- `grub-set-default` 不在 PATH 上 → `CampaignError`。
+- `grubby` 不在 PATH 上 → `CampaignError`。
 - 完成时 `systemctl disable` 失败 → 记录警告，不致命。
 - `reboot` 命令返回（以某种方式）→ `CampaignError`。
 
@@ -515,7 +515,7 @@ run_campaign(config, specs)   [每次启动调用一次]
   ├── 对每个 spec：cgroup + run_workload + store
   ├── 推进状态：cycle++, kernel_index++
   ├── save_state
-  └── grub-set-default + reboot → [重启]
+  └── grubby --set-default + reboot → [重启]
 ```
 
 ### 报告流程

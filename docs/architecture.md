@@ -123,7 +123,7 @@ for terminal, JSON, and self-contained HTML reports.
 | `MetricDef` | Dataclass | `name`, `step`, `pattern`, `group`, `transform`, `unit`, `aggregation` |
 | `CgroupDef` | Dataclass | `memory_max`, `memory_high` |
 | `Spec` | Dataclass | Full workload spec (params, cgroup, phases, iterations, metrics, timeout) |
-| `KernelConfig` | Dataclass | `name`, `label`, `grub_entry` |
+| `KernelConfig` | Dataclass | `name`, `label`, `kernel_path` |
 | `CampaignConfig` | Dataclass | `kernels`, `order`, `cycles` |
 | `StepResult` | Dataclass | Per-step result (exit code, duration, log paths, status) |
 | `IterationResult` | Dataclass | Per-iteration result (steps, duration, metrics) |
@@ -378,7 +378,7 @@ or self-contained HTML formats.
 
 | Function | Signature | Notes |
 |---|---|---|
-| `generate_report` | `(store_path, baseline_label, fmt, output) -> None` | Main entry point |
+| `generate_report` | `(store_path, baseline_label, fmt, output, workload=None) -> None` | Main entry point |
 | `_render_table` | `(runs, baseline, metrics) -> str` | Rich terminal table |
 | `_render_json` | `(runs, baseline, metrics) -> str` | JSON array |
 | `_render_html` | `(runs, baseline, metrics) -> str` | Self-contained HTML |
@@ -421,7 +421,7 @@ grub-based reboot cycling, systemd unit installation.
 | Function | Signature | Notes |
 |---|---|---|
 | `run_campaign` | `(config, specs, state_path, result_base) -> None` | One tick of the state machine |
-| `grub_set_default` | `(entry: str) -> None` | Set grub default boot entry |
+| `grub_set_default` | `(kernel_path: str) -> None` | Set default kernel via `grubby --set-default` |
 | `install_systemd_unit` | `(exec_path, config_path, specs_dir) -> None` | Install + enable kmtf-controller.service |
 | `_reboot` | `() -> None` | Reboot the system (terminal) |
 
@@ -432,7 +432,7 @@ grub-based reboot cycling, systemd unit installation.
 2. if _all_kernels_complete → write sentinel, disable unit, return
 3. Identify current kernel from config.order[state.kernel_index]
 4. Verify uname -r matches target kernel name:
-   - Mismatch → retry_count++, grub-set-default + reboot (max 2 retries)
+   - Mismatch → retry_count++, grubby --set-default + reboot (max 2 retries)
    - Match → retry_count=0, proceed
 5. For each Spec:
    - cgroup.create → cgroup.enter → run_workload → store.insert
@@ -442,7 +442,7 @@ grub-based reboot cycling, systemd unit installation.
    - kernel_index wraps to 0 → cycle++
 7. save_state
 8. If _all_kernels_complete → write sentinel, disable unit, return
-9. grub-set-default for next kernel, save_state, reboot
+9. grubby --set-default for next kernel, save_state, reboot
 ```
 
 **Key algorithm — atomic state persistence**:
@@ -468,7 +468,7 @@ checkpointed state.
 
 - `state.json` missing → fresh campaign initialisation.
 - `kernel_index` out of range → `CampaignError` (should not happen with validated config).
-- `grub-set-default` not on PATH → `CampaignError`.
+- `grubby` not on PATH → `CampaignError`.
 - `systemctl disable` fails at completion → logged warning, not fatal.
 - `reboot` command returns (somehow) → `CampaignError`.
 
@@ -574,7 +574,7 @@ run_campaign(config, specs)   [called once per boot]
   ├── For each spec: cgroup + run_workload + store
   ├── Advance state: cycle++, kernel_index++
   ├── save_state
-  └── grub-set-default + reboot → [REBOOT]
+  └── grubby --set-default + reboot → [REBOOT]
 ```
 
 ### Report Flow
